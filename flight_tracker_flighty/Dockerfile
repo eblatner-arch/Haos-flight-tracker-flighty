@@ -9,8 +9,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && ln -sf vnc.html /usr/share/novnc/index.html
 
+# The real browser the tracker drives over CDP: Google Chrome on amd64, Debian's Chromium on arm64
+# (Google ships no Linux ARM build of Chrome).
+ARG TARGETARCH
+RUN apt-get update \
+    && if [ "$TARGETARCH" = "amd64" ]; then \
+         python3 -c "import urllib.request as u; u.urlretrieve('https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb', '/tmp/chrome.deb')" \
+         && apt-get install -y --no-install-recommends /tmp/chrome.deb; \
+       else \
+         apt-get install -y --no-install-recommends chromium; \
+       fi \
+    && rm -rf /var/lib/apt/lists/* /tmp/*
+
 COPY requirements.txt /tmp/requirements.txt
-# Only Chromium (and its system libraries), not the full Playwright image with three browsers.
+# Playwright, plus its Chromium as a fallback if the system browser fails to start.
 RUN pip install -r /tmp/requirements.txt \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* /tmp/*

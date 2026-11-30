@@ -4,11 +4,14 @@ Only the tracker worker thread may call into Browser: Playwright's sync API is
 not thread-safe.
 """
 
+import glob
 import json
 import logging
 import os
 import re
+import subprocess
 import time
+import urllib.request
 from datetime import datetime
 from typing import Optional
 
@@ -95,10 +98,30 @@ def vision_to_flight(v: VisionFlight):
     }
 
 
+# The real, system-installed browser, launched by us and driven over CDP. Google Chrome on amd64;
+# Debian's Chromium on aarch64 (Google ships no Linux ARM build). Playwright's own Chromium is the
+# last resort. CHROME_PATH overrides.
+CHROME_CANDIDATES = ("/usr/bin/google-chrome-stable", "/usr/bin/google-chrome", "/usr/bin/chromium",
+                     "/usr/bin/chromium-browser")
+CDP_PORT = int(os.environ.get("CDP_PORT", "9222"))
+
+
+def find_chrome():
+    env = os.environ.get("CHROME_PATH")
+    if env and os.path.exists(env):
+        return env
+    for c in CHROME_CANDIDATES:
+        if os.path.exists(c):
+            return c
+    return None
+
+
 class Browser:
-    def __init__(self, profile_dir, shot_dir, gemini_key="", gemini_model="gemini-flash-lite-latest"):
+    def __init__(self, profile_dir, shot_dir, gemini_key="", gemini_model="gemini-flash-lite-latest",
+                 headless=False):
         self.profile_dir = profile_dir
         self.shot_dir = shot_dir
+        self.headless = bool(headless)
         self.gemini_model = gemini_model
         self.client = None
         if gemini_key:
@@ -107,6 +130,8 @@ class Browser:
         os.makedirs(shot_dir, exist_ok=True)
         self._pw = None
         self._ctx = None
+        self._cdp = None    # the Browser connected over CDP
+        self._proc = None   # the Chrome process we started
 
     # -- lifecycle ---------------------------------------------------------
     def _ensure(self):
@@ -115,18 +140,96 @@ class Browser:
         from playwright.sync_api import sync_playwright
         if self._pw is None:
             self._pw = sync_playwright().start()
+        os.makedirs(self.profile_dir, exist_ok=True)
+        try:
+            self._launch_cdp()
+            return
+        except Exception as e:
+            log.warning("Real Chrome over CDP unavailable (%s); using Playwright's Chromium",
+                        str(e).splitlines()[0][:200])
+            self._stop_cdp()
+        # Fallback: Playwright launches its bundled Chromium itself, on the same persistent profile.
         self._ctx = self._pw.chromium.launch_persistent_context(
             self.profile_dir,
             headless=False,  # on Xvfb, so the noVNC viewer can show it
             viewport={"width": 1366, "height": 900},
             args=["--no-sandbox", "--disable-blink-features=AutomationControlled", "--disable-gpu",
-                  "--mute-audio", "--disable-background-networking", "--disable-extensions"],
+                  "--mute-audio", "--disable-background-networking", "--disable-extensions"]
+                 + (["--headless=new"] if self.headless else []),
         )
+        log.info("Browser started (Playwright Chromium%s)", ", headless" if self.headless else "")
+
+    def _launch_cdp(self):
+        """Start the system Chrome ourselves and attach to it with connect_over_cdp().
+
+        Playwright's own launch adds --enable-automation and a dozen other switches that sites read
+        as a bot (navigator.webdriver, the missing-feature fingerprint of chrome-headless-shell).
+        A browser we start with only ordinary switches carries none of them; the persistent
+        --user-data-dir keeps its cookies, storage and history between runs.
+        """
+        exe = find_chrome()
+        if not exe:
+            raise RuntimeError("no system Chrome/Chromium installed")
+        # A crash leaves Singleton* lock files behind that would make Chrome hand off to a
+        # (non-existent) running instance and exit at once. This profile is only ever ours.
+        for f in glob.glob(os.path.join(self.profile_dir, "Singleton*")):
+            try:
+                os.remove(f)
+            except OSError:
+                pass
+        args = [exe,
+                f"--user-data-dir={self.profile_dir}",
+                f"--remote-debugging-port={CDP_PORT}",
+                "--remote-debugging-address=127.0.0.1",
+                "--no-first-run", "--no-default-browser-check", "--password-store=basic",
+                "--no-sandbox",  # the add-on runs as root
+                "--disable-gpu", "--mute-audio", "--disable-background-networking",
+                "--window-position=0,0", "--window-size=1366,900"]
+        if self.headless:
+            args.append("--headless=new")
+        args.append("about:blank")
+        self._proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                      env=os.environ.copy())
+        url = f"http://127.0.0.1:{CDP_PORT}"
+        deadline = time.time() + 30
+        while True:
+            if self._proc.poll() is not None:
+                raise RuntimeError(f"{os.path.basename(exe)} exited with code {self._proc.returncode}")
+            try:
+                with urllib.request.urlopen(url + "/json/version", timeout=2) as r:
+                    ver = json.loads(r.read()).get("Browser", "?")
+                break
+            except Exception:
+                if time.time() > deadline:
+                    raise RuntimeError("Chrome's DevTools port never came up")
+                time.sleep(0.5)
+        self._cdp = self._pw.chromium.connect_over_cdp(url, timeout=30000)
+        # The default context is the persistent profile itself.
+        self._ctx = self._cdp.contexts[0] if self._cdp.contexts else self._cdp.new_context()
+        log.info("Browser started (%s over CDP%s)", ver, ", headless" if self.headless else "")
+
+    def _stop_cdp(self):
+        try:
+            if self._cdp:
+                self._cdp.close()
+        except Exception:
+            pass
+        self._cdp = None
+        p, self._proc = self._proc, None
+        if p and p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=10)
+            except Exception:
+                p.kill()
+                try:
+                    p.wait(timeout=5)
+                except Exception:
+                    pass
         # What the tracker reads is the page's flight data (trackpollBootstrap, set by the page itself);
         # pictures, video, fonts and the ad/analytics scripts are most of the work the page does and
         # none of it is needed: they're never fetched. The filter is attached per worker page (not on
         # the whole context) so tabs opened manually in noVNC never stall while the worker is idle.
-        log.info("Browser started")
 
     _BLOCK_TYPES = {"image", "media", "font"}
     _BLOCK_HOSTS = re.compile(
@@ -151,11 +254,12 @@ class Browser:
 
     def reset(self):
         try:
-            if self._ctx:
+            if self._ctx and self._cdp is None:  # over CDP, closing the browser is _stop_cdp's job
                 self._ctx.close()
         except Exception:
             pass
         self._ctx = None
+        self._stop_cdp()
 
     # -- pages -------------------------------------------------------------
     def load(self, url, shot_name):

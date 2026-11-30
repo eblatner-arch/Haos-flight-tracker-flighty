@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.33.0
+- The tracker's browser is now the real Google Chrome (Debian's Chromium on aarch64), started by the add-on and driven over CDP (`connect_over_cdp`) instead of launched by Playwright. Playwright's launch switches (`--enable-automation` and others) are gone, so `navigator.webdriver` is false and FlightAware sees an ordinary browser. It keeps the same saved profile (cookies, storage, history) in `/data/browser_profile`. If Chrome can't start, it falls back to Playwright's Chromium as before.
+- New advanced option `headless_browser`: runs Chrome with `--headless=new` instead of on the virtual display. Off by default; headed stays harder to detect, and the noVNC viewer shows nothing while it's on.
+
 ## 4.32.1
 - Fixed tabs opened manually in the noVNC browser viewer hanging forever on load: moved the Playwright ad/image route filter from the shared browser context onto only the worker's temporary pages so manual tabs are never paused while the worker thread is idle.
 

@@ -41,6 +41,9 @@ configuration:
   enable_viewer:
     name: Enable browser viewer
     description: Serve the tracker's browser over noVNC on port 6081 (to clear a CAPTCHA or sign in to FlightAware).
+  headless_browser:
+    name: Headless browser
+    description: Advanced. Run Chrome in its new headless mode (--headless=new) instead of on the virtual display. The viewer then shows nothing and sites can see HeadlessChrome. Leave off unless the virtual display gives trouble.
   viewer_password:
     name: Viewer password
     description: Required for the viewer to start. VNC only uses the first 8 characters.

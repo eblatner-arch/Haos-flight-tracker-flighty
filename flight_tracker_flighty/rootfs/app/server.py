@@ -3613,7 +3613,8 @@ def refresh_wx(now):
 def worker():
     from browser import Browser
     browser = Browser(os.path.join(DATA_DIR, "browser_profile"), SHOT_DIR,
-                      CFG.get("gemini_api_key") or "", CFG.get("gemini_model") or "gemini-flash-lite-latest")
+                      CFG.get("gemini_api_key") or "", CFG.get("gemini_model") or "gemini-flash-lite-latest",
+                      headless=bool(CFG.get("headless_browser")))
     last_sched = last_save = last_pub = 0
     while True:
         now = time.time()

@@ -135,7 +135,9 @@ Assistant restart.
 
 ## Where the data comes from
 
-- **FlightAware** flight pages, opened in a real Chromium browser. The add-on
+- **FlightAware** flight pages, opened in the real Google Chrome (Debian's
+  Chromium on aarch64), which the add-on starts itself and drives over the
+  DevTools protocol, so it carries none of Playwright's automation switches. The add-on
   reads the data the page itself is drawn from (gates, times, aircraft,
   inbound, filed route waypoints, track) and saves a screenshot of each page to
   `/share/flight_tracker_flighty/`. If that data can't be read, and you set a Gemini
@@ -146,6 +148,9 @@ Assistant restart.
 If FlightAware shows a CAPTCHA or wants you signed in, set a
 `viewer_password`, open `http://<your-ha-ip>:6081/vnc.html`, and handle it in
 the tracker's browser. The browser profile is kept, so you only do it once.
+The advanced `headless_browser` option runs Chrome with `--headless=new`
+instead; the viewer is then blank, and the browser tells sites it is
+HeadlessChrome, so leave it off unless the virtual display gives trouble.
 Signing in to a free FlightAware account also tends to show more detail.
 
 ## Check intervals
