@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.32.1
+- Fixed tabs opened manually in the noVNC browser viewer hanging forever on load: moved the Playwright ad/image route filter from the shared browser context onto only the worker's temporary pages so manual tabs are never paused while the worker thread is idle.
+
 ## 4.32.0
 - Cloudflare Zero Trust / Access support: added `/api/auth/app-callback` so the Flights iPhone app can complete Cloudflare Access sign-in (Email OTP or Google SSO) in Safari and receive its `CF_Authorization` session token via `ericsflights://auth`.
 - Live SSE stream (`/api/events`) now sets `Cache-Control: no-cache, no-transform` so Cloudflare Tunnel does not buffer keep-alive pings.

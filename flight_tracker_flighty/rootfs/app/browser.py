@@ -124,9 +124,8 @@ class Browser:
         )
         # What the tracker reads is the page's flight data (trackpollBootstrap, set by the page itself);
         # pictures, video, fonts and the ad/analytics scripts are most of the work the page does and
-        # none of it is needed: they're never fetched. The light page is what the screenshot fallback
-        # reads too (text, which is all Gemini needs).
-        self._ctx.route("**/*", self._filter)
+        # none of it is needed: they're never fetched. The filter is attached per worker page (not on
+        # the whole context) so tabs opened manually in noVNC never stall while the worker is idle.
         log.info("Browser started")
 
     _BLOCK_TYPES = {"image", "media", "font"}
@@ -165,6 +164,7 @@ class Browser:
             try:
                 self._ensure()
                 page = self._ctx.new_page()
+                page.route("**/*", self._filter)
                 try:
                     page.goto(url, wait_until="domcontentloaded", timeout=60000)
                     try:
@@ -205,6 +205,7 @@ class Browser:
         """Every link on a page whose address contains `contains` (FlightAware's flight history list)."""
         self._ensure()
         page = self._ctx.new_page()
+        page.route("**/*", self._filter)
         try:
             page.goto(url, wait_until="domcontentloaded", timeout=60000)
             page.wait_for_timeout(2500)
