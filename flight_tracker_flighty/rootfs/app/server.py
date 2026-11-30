@@ -4465,6 +4465,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path in ("/", "/index.html"):
             path = "/index.html"
+        if path == "/api/auth/app-callback":
+            return self._app_auth_callback()
         if path == "/api/state":
             d = api_state()
             d.pop("now", None)  # the page has its own clock; leaving it out lets an unchanged state be a 304
@@ -4612,11 +4614,39 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return {}
 
+    def _cookie(self, name):
+        cookie = self.headers.get("Cookie") or ""
+        prefix = name + "="
+        return next((c.split("=", 1)[1] for c in (x.strip() for x in cookie.split(";")) if c.startswith(prefix)), "")
+
+    def _app_auth_callback(self):
+        """Hand the Cloudflare Access JWT back to the iPhone app via its ericsflights:// URL scheme."""
+        qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        state_val = re.sub(r"[^A-Za-z0-9._-]", "", (qs.get("state") or [""])[0])[:128]
+        cf_jwt = (self.headers.get("Cf-Access-Jwt-Assertion") or "").strip() or self._cookie("CF_Authorization").strip()
+        cf_email = (self.headers.get("Cf-Access-Authenticated-User-Email") or "").strip()
+        params = {}
+        if state_val:
+            params["state"] = state_val
+        if cf_jwt:
+            params["cf_token"] = cf_jwt
+        else:
+            params["ok"] = "1"
+        if cf_email:
+            params["email"] = cf_email
+        loc = "ericsflights://auth#" + urllib.parse.urlencode(params)
+        self.send_response(302)
+        self.send_header("Location", loc)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def _events(self):
         """Server-sent events: one message per change, a comment every 20 s to keep it open."""
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", "no-cache, no-transform")
         self.send_header("X-Accel-Buffering", "no")
         self.end_headers()
         v = CHANGE_V[0]

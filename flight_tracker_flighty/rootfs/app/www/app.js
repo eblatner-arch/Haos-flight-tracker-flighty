@@ -229,13 +229,14 @@
     let ctl = null, to = null;
     if (get && !(opts && opts.signal) && window.AbortController) { ctl = new AbortController(); to = setTimeout(() => ctl.abort(), 15000); }
     let r;
-    try { r = await fetch(path, { cache: get ? "no-cache" : "no-store", ...(ctl ? { signal: ctl.signal } : {}), ...opts }); }
+    try { r = await fetch(path, { cache: get ? "no-cache" : "no-store", redirect: "manual", ...(ctl ? { signal: ctl.signal } : {}), ...opts }); }
     catch (e) {
       // can't reach the add-on: the Live dot goes gray now, not after the stream's 35 s silence check
       try { setLive(false); } catch {}
       throw new Error(e && e.name === "AbortError" ? "timed out (weak signal?)" : "offline or unreachable");
     }
     finally { if (to) clearTimeout(to); }
+    if (r.type === "opaqueredirect" || r.status === 401) { location.replace("./"); throw new Error("Log in again."); }
     if (!r.ok) throw new Error(`${r.status}`);
     if (r.headers.get("X-From-Phone")) { try { setLive(false); } catch {} }   // the phone's copy: no signal
     if (opts && opts.method === "POST") changed(path);

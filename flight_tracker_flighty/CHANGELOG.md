@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.32.0
+- Cloudflare Zero Trust / Access support: added `/api/auth/app-callback` so the Flights iPhone app can complete Cloudflare Access sign-in (Email OTP or Google SSO) in Safari and receive its `CF_Authorization` session token via `ericsflights://auth`.
+- Live SSE stream (`/api/events`) now sets `Cache-Control: no-cache, no-transform` so Cloudflare Tunnel does not buffer keep-alive pings.
+- Web app API requests now detect expired Cloudflare Access redirects (`opaqueredirect`) and reload cleanly to the Cloudflare login page.
+
 ## 4.31.40
 - A flight taken off the schedule is removed even after its departure time, unless it left the gate. Before, only flights still in the future were removed, so a cancelled flight dropped from the schedule late (UA1268 EWR-MCO 13 Nov) stayed on My Flights.
 

@@ -1,5 +1,5 @@
 name: Flight Tracker Flighty
-version: "4.31.40"
+version: "4.32.0"
 slug: flight_tracker_flighty
 description: Flighty-style tracking for your crew schedule — gates, delays, inbound aircraft, NAS status and a live map, with push alerts
 url: https://github.com/eblatner-arch/haos-flight-tracker-flighty
@@ -24,7 +24,7 @@ ports:
   8099/tcp: null
 ports_description:
   6081/tcp: Live browser viewer (noVNC)
-  8099/tcp: "Direct web access to the app without a Home Assistant login (leave blank unless you need it)"
+  8099/tcp: "Direct web access (for Cloudflare Tunnel / Access or LAN without Home Assistant login)"
 options:
   ics_file_path: /homeassistant/ics2gcal/feed.ics
   airline_icao: ""
