@@ -118,10 +118,11 @@ def find_chrome():
 
 class Browser:
     def __init__(self, profile_dir, shot_dir, gemini_key="", gemini_model="gemini-flash-lite-latest",
-                 headless=False):
+                 headless=False, screenshots=True):
         self.profile_dir = profile_dir
         self.shot_dir = shot_dir
         self.headless = bool(headless)
+        self.screenshots = bool(screenshots)
         self.gemini_model = gemini_model
         self.client = None
         if gemini_key:
@@ -282,9 +283,9 @@ class Browser:
                             boot = json.loads(raw)
                             break
                         page.wait_for_timeout(1000)
-                    if boot:
-                        # the flight data is all that's read: close the page now instead of letting it
-                        # run on for a screenshot nobody needs
+                    if boot or not self.screenshots:
+                        # the flight data is all that's read (or screenshots are disabled): close the
+                        # page now instead of letting it run on for a screenshot
                         return boot, None
                     page.wait_for_timeout(2500)
                     path = os.path.join(self.shot_dir, f"{shot_name}.png")

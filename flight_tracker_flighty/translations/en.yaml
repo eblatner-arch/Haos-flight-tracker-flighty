@@ -44,6 +44,9 @@ configuration:
   headless_browser:
     name: Headless browser
     description: Advanced. Run Chrome in its new headless mode (--headless=new) instead of on the virtual display. The viewer then shows nothing and sites can see HeadlessChrome. Leave off unless the virtual display gives trouble.
+  disable_flightaware_screenshots:
+    name: Disable FlightAware screenshots
+    description: Skip capturing and saving FlightAware page screenshots (and the Gemini screenshot fallback) when page data is unavailable.
   viewer_password:
     name: Viewer password
     description: Required for the viewer to start. VNC only uses the first 8 characters.

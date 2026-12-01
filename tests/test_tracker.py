@@ -2003,3 +2003,66 @@ class Swim(unittest.TestCase):
         self.assertEqual((sw.get("diverted_to"), sw.get("new")), ("MDT", True))
         self.assertFalse(server.swim_check(L, f, "EWR").get("new"))   # logged once
         swim.STATE["status"] = "off"
+
+
+class DisableFlightAwareScreenshots(unittest.TestCase):
+    def test_browser_skips_screenshot_when_disabled(self):
+        import tempfile
+        import browser as browser_mod
+
+        class FakePage:
+            def __init__(self):
+                self.waited = []
+                self.shot_calls = []
+
+            def goto(self, url, wait_until=None, timeout=None):
+                pass
+
+            def wait_for_timeout(self, ms):
+                self.waited.append(ms)
+
+            def evaluate(self, script):
+                return None
+
+            def screenshot(self, path=None):
+                self.shot_calls.append(path)
+
+        with tempfile.TemporaryDirectory() as d:
+            b = browser_mod.Browser(os.path.join(d, "prof"), os.path.join(d, "shots"), "", screenshots=False)
+            page = FakePage()
+            b.page = page
+            b._ensure = lambda: None
+            boot_data, shot_path = b.load("https://www.flightaware.com/live/flight/UAL1", "test-leg")
+            self.assertIsNone(boot_data)
+            self.assertIsNone(shot_path)
+            self.assertEqual(page.shot_calls, [])
+            self.assertEqual(page.waited, [2000])
+
+    def test_fetch_flight_skips_gemini_when_screenshots_disabled(self):
+        import server
+
+        class FakeBrowser:
+            client = object()
+            read_called = False
+
+            def load(self, url, shot):
+                return None, None
+
+            def read_screenshot(self, *args, **kwargs):
+                self.read_called = True
+                return {"status_text": "On Time"}
+
+        b = FakeBrowser()
+        L = {"id": "s-off", "ident": "UAL1", "display": "UA 1", "dep": "EWR", "arr": "SFO", "sched_out": T0}
+        prev = server.CFG.get("disable_flightaware_screenshots")
+        server.CFG["disable_flightaware_screenshots"] = True
+        try:
+            fl, src, shot, note = server.fetch_flight(b, L)
+            self.assertIsNone(fl)
+            self.assertIsNone(src)
+            self.assertIsNone(shot)
+            self.assertIn("screenshots disabled", note)
+            self.assertFalse(b.read_called)
+        finally:
+            server.CFG["disable_flightaware_screenshots"] = prev
+

@@ -88,6 +88,7 @@ DEFAULTS = {
     "gemini_model": "gemini-flash-lite-latest",
     "home_timezone": "",
     "publish_sensors": True,
+    "disable_flightaware_screenshots": False,
 }
 
 
@@ -2108,6 +2109,8 @@ def fetch_flight(browser, L):
             c2, _ = fa.flights_from_bootstrap(boot2)
             return (c2 or inst), "FlightAware page data", shot, None
     # No page data: read the screenshot.
+    if CFG.get("disable_flightaware_screenshots"):
+        return None, None, None, "FlightAware page data unavailable (screenshots disabled)"
     if browser.client:
         when = L.get("date") or datetime.fromtimestamp(L["sched_out"], alerting.tz_for(L.get("dep"))).strftime("%a %d %b %H:%M")
         with LOCK:
@@ -3614,7 +3617,8 @@ def worker():
     from browser import Browser
     browser = Browser(os.path.join(DATA_DIR, "browser_profile"), SHOT_DIR,
                       CFG.get("gemini_api_key") or "", CFG.get("gemini_model") or "gemini-flash-lite-latest",
-                      headless=bool(CFG.get("headless_browser")))
+                      headless=bool(CFG.get("headless_browser")),
+                      screenshots=not bool(CFG.get("disable_flightaware_screenshots")))
     last_sched = last_save = last_pub = 0
     while True:
         now = time.time()

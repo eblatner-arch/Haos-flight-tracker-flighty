@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.33.1
+- New option `disable_flightaware_screenshots` in the add-on Configuration: disables capturing and saving FlightAware page screenshots (and skips the Gemini screenshot fallback) when page data is unavailable.
+
 ## 4.33.0
 - The tracker's browser is now the real Google Chrome (Debian's Chromium on aarch64), started by the add-on and driven over CDP (`connect_over_cdp`) instead of launched by Playwright. Playwright's launch switches (`--enable-automation` and others) are gone, so `navigator.webdriver` is false and FlightAware sees an ordinary browser. It keeps the same saved profile (cookies, storage, history) in `/data/browser_profile`. If Chrome can't start, it falls back to Playwright's Chromium as before.
 - New advanced option `headless_browser`: runs Chrome with `--headless=new` instead of on the virtual display. Off by default; headed stays harder to detect, and the noVNC viewer shows nothing while it's on.
