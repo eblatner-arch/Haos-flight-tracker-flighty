@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.33.2
+- Fixed FlightAware CAPTCHA loops: switched from stock Playwright to Patchright (removes `Runtime.enable` / `Console.enable` CDP detection leaks), added `--disable-blink-features=AutomationControlled` to the Chrome launch flags, and stopped blocking images, fonts, and consent scripts on worker pages.
+
 ## 4.33.1
 - New option `disable_flightaware_screenshots` in the add-on Configuration: disables capturing and saving FlightAware page screenshots (and skips the Gemini screenshot fallback) when page data is unavailable.
 

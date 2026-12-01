@@ -138,7 +138,10 @@ class Browser:
     def _ensure(self):
         if self._ctx is not None:
             return
-        from playwright.sync_api import sync_playwright
+        try:
+            from patchright.sync_api import sync_playwright
+        except ImportError:
+            from playwright.sync_api import sync_playwright
         if self._pw is None:
             self._pw = sync_playwright().start()
         os.makedirs(self.profile_dir, exist_ok=True)
@@ -184,6 +187,7 @@ class Browser:
                 "--remote-debugging-address=127.0.0.1",
                 "--no-first-run", "--no-default-browser-check", "--password-store=basic",
                 "--no-sandbox",  # the add-on runs as root
+                "--disable-blink-features=AutomationControlled",
                 "--disable-gpu", "--mute-audio", "--disable-background-networking",
                 "--window-position=0,0", "--window-size=1366,900"]
         if self.headless:
@@ -232,13 +236,13 @@ class Browser:
         # none of it is needed: they're never fetched. The filter is attached per worker page (not on
         # the whole context) so tabs opened manually in noVNC never stall while the worker is idle.
 
-    _BLOCK_TYPES = {"image", "media", "font"}
+    _BLOCK_TYPES = {"media"}
     _BLOCK_HOSTS = re.compile(
         r"(doubleclick|googlesyndication|googletagservices|googletagmanager|google-analytics|googleadservices|"
         r"adservice\.google|amazon-adsystem|adnxs|criteo|taboola|outbrain|facebook|fbcdn|scorecardresearch|"
         r"quantserve|quantcount|pubmatic|rubiconproject|openx|casalemedia|moatads|chartbeat|hotjar|"
         r"adsrvr|bidswitch|33across|sharethrough|teads|yieldmo|indexww|lijit|sovrn|media\.net|"
-        r"smartadserver|onetrust|cookielaw|newrelic|nr-data|segment\.(io|com)|optimizely|tiqcdn|"
+        r"smartadserver|newrelic|nr-data|segment\.(io|com)|optimizely|tiqcdn|"
         r"adsafeprotected|doubleverify|imasdk|prebid|aniview|connatix|primis|ex\.co|playwire)", re.I)
 
     def _filter(self, route):

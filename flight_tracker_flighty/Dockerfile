@@ -22,9 +22,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* /tmp/*
 
 COPY requirements.txt /tmp/requirements.txt
-# Playwright, plus its Chromium as a fallback if the system browser fails to start.
+# Patchright (patched Playwright), plus its Chromium as a fallback if the system browser fails to start.
 RUN pip install -r /tmp/requirements.txt \
-    && playwright install --with-deps chromium \
+    && patchright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* /tmp/*
 
 # The map library (Leaflet) ships in www/, served by the add-on itself (cached on the phone).
