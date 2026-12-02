@@ -5,6 +5,7 @@ not thread-safe.
 """
 
 import glob
+import inspect
 import json
 import logging
 import os
@@ -282,7 +283,9 @@ class Browser:
                         pass
                     boot = None
                     for _ in range(8):  # the variable appears once the page script runs
-                        raw = page.evaluate(BOOTSTRAP_JS)
+                        raw = (page.evaluate(BOOTSTRAP_JS, isolated_context=False)
+                               if "isolated_context" in inspect.signature(page.evaluate).parameters
+                               else page.evaluate(BOOTSTRAP_JS))
                         if raw:
                             boot = json.loads(raw)
                             break

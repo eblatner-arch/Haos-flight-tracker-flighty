@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.33.3
+- Fixed `FlightAware page (no flight data)` after switching to Patchright: `page.evaluate()` now runs with `isolated_context=False` (in the page's Main World) so `window.trackpollBootstrap` is visible instead of `undefined`.
+
 ## 4.33.2
 - Fixed FlightAware CAPTCHA loops: switched from stock Playwright to Patchright (removes `Runtime.enable` / `Console.enable` CDP detection leaks), added `--disable-blink-features=AutomationControlled` to the Chrome launch flags, and stopped blocking images, fonts, and consent scripts on worker pages.
 

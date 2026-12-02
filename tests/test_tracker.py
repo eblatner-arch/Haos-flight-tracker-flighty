@@ -2066,3 +2066,47 @@ class DisableFlightAwareScreenshots(unittest.TestCase):
         finally:
             server.CFG["disable_flightaware_screenshots"] = prev
 
+
+class PatchrightMainWorld(unittest.TestCase):
+    def test_browser_uses_isolated_context_false_when_supported(self):
+        import tempfile
+        import browser as browser_mod
+
+        class FakePage:
+            def __init__(self):
+                self.calls = []
+
+            def route(self, pattern, handler):
+                pass
+
+            def goto(self, url, wait_until=None, timeout=None):
+                pass
+
+            def get_by_role(self, *args, **kwargs):
+                raise RuntimeError("no banner")
+
+            def evaluate(self, script, arg=None, *, isolated_context=True):
+                self.calls.append(isolated_context)
+                return json.dumps({"flights": {"UAL1": {"flightId": "UAL1"}}})
+
+            def close(self):
+                pass
+
+        class FakeCtx:
+            def __init__(self, page):
+                self._page = page
+
+            def new_page(self):
+                return self._page
+
+        with tempfile.TemporaryDirectory() as d:
+            b = browser_mod.Browser(os.path.join(d, "prof"), os.path.join(d, "shots"), "", screenshots=False)
+            page = FakePage()
+            b._ctx = FakeCtx(page)
+            b._ensure = lambda: None
+            boot_data, shot_path = b.load("https://www.flightaware.com/live/flight/UAL1", "test-leg")
+            self.assertEqual(page.calls, [False])
+            self.assertEqual(boot_data, {"flights": {"UAL1": {"flightId": "UAL1"}}})
+            self.assertIsNone(shot_path)
+
+
